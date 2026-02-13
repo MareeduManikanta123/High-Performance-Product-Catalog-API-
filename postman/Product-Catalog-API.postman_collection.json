@@ -1,0 +1,632 @@
+{
+  "info": {
+    "name": "Product Catalog API",
+    "description": "Complete API collection for testing the High-Performance Product Catalog API with Redis caching and rate limiting",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health Checks",
+      "item": [
+        {
+          "name": "Health Check - Full",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3001/health",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["health"]
+            },
+            "description": "Check overall health status including MongoDB and Redis connections"
+          }
+        },
+        {
+          "name": "Health Check - Liveness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3001/health/live",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["health", "live"]
+            },
+            "description": "Simple liveness check"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products - Create",
+      "item": [
+        {
+          "name": "Create Product - Valid",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Response has product data', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data).to.have.property('id');",
+                  "    pm.expect(jsonData.data.sku).to.equal('TEST-PROD-001');",
+                  "});",
+                  "",
+                  "// Save product ID for later use",
+                  "const jsonData = pm.response.json();",
+                  "pm.collectionVariables.set('productId', jsonData.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Wireless Keyboard\",\n  \"description\": \"Ergonomic wireless keyboard with mechanical switches\",\n  \"price\": 79.99,\n  \"category\": \"Electronics\",\n  \"sku\": \"TEST-PROD-001\",\n  \"stock\": 50\n}"
+            },
+            "url": {
+              "raw": "http://localhost:3001/api/products",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products"]
+            },
+            "description": "Create a new product with all required fields"
+          }
+        },
+        {
+          "name": "Create Product - Invalid (Missing Fields)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Response contains validation errors', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.false;",
+                  "    pm.expect(jsonData.error.code).to.equal('VALIDATION_ERROR');",
+                  "    pm.expect(jsonData.error.details).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Product\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:3001/api/products",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products"]
+            },
+            "description": "Attempt to create product with missing required fields - should return 400"
+          }
+        },
+        {
+          "name": "Create Product - Invalid Price",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Invalid Product\",\n  \"description\": \"Product with negative price\",\n  \"price\": -10.50,\n  \"category\": \"Electronics\",\n  \"sku\": \"INVALID-001\",\n  \"stock\": 10\n}"
+            },
+            "url": {
+              "raw": "http://localhost:3001/api/products",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products"]
+            },
+            "description": "Attempt to create product with negative price - should return 400"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products - Read",
+      "item": [
+        {
+          "name": "Get All Products - Default Pagination",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has pagination data', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.products).to.be.an('array');",
+                  "    pm.expect(jsonData.data.page).to.equal(1);",
+                  "    pm.expect(jsonData.data.limit).to.equal(10);",
+                  "});",
+                  "",
+                  "pm.test('Rate limit headers present', function () {",
+                  "    pm.response.to.have.header('X-RateLimit-Limit');",
+                  "    pm.response.to.have.header('X-RateLimit-Remaining');",
+                  "    pm.response.to.have.header('X-RateLimit-Reset');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3001/api/products",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products"]
+            },
+            "description": "Get all products with default pagination (page 1, limit 10)"
+          }
+        },
+        {
+          "name": "Get All Products - Page 2",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3001/api/products?page=2&limit=5",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "2"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Get products with custom pagination - page 2, 5 items per page"
+          }
+        },
+        {
+          "name": "Get All Products - Cache Test (2nd Request)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3001/api/products",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products"]
+            },
+            "description": "Make this request immediately after the first one to see caching in action (should be faster)"
+          }
+        },
+        {
+          "name": "Get Product by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response has product data', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data).to.have.property('id');",
+                  "    pm.expect(jsonData.data).to.have.property('name');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3001/api/products/{{productId}}",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products", "{{productId}}"]
+            },
+            "description": "Get a single product by ID (uses productId variable saved from create request)"
+          }
+        },
+        {
+          "name": "Get Product by ID - Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Response has error message', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.false;",
+                  "    pm.expect(jsonData.error.code).to.equal('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3001/api/products/507f1f77bcf86cd799439011",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products", "507f1f77bcf86cd799439011"]
+            },
+            "description": "Attempt to get non-existent product - should return 404"
+          }
+        },
+        {
+          "name": "Get Product - Invalid ID Format",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3001/api/products/invalid-id",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products", "invalid-id"]
+            },
+            "description": "Attempt to get product with invalid ID format - should return 400"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products - Update",
+      "item": [
+        {
+          "name": "Update Product - Valid",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Product was updated', function () {",
+                  "    const jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.price).to.equal(89.99);",
+                  "    pm.expect(jsonData.data.stock).to.equal(45);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 89.99,\n  \"stock\": 45,\n  \"description\": \"Updated description - now with RGB backlighting\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:3001/api/products/{{productId}}",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products", "{{productId}}"]
+            },
+            "description": "Update product with valid data (partial update)"
+          }
+        },
+        {
+          "name": "Update Product - Invalid Data",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": -50,\n  \"stock\": -10\n}"
+            },
+            "url": {
+              "raw": "http://localhost:3001/api/products/{{productId}}",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products", "{{productId}}"]
+            },
+            "description": "Attempt to update with invalid data (negative values) - should return 400"
+          }
+        },
+        {
+          "name": "Update Product - Not Found",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 99.99\n}"
+            },
+            "url": {
+              "raw": "http://localhost:3001/api/products/507f1f77bcf86cd799439011",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products", "507f1f77bcf86cd799439011"]
+            },
+            "description": "Attempt to update non-existent product - should return 404"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products - Delete",
+      "item": [
+        {
+          "name": "Delete Product - Valid",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 204', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3001/api/products/{{productId}}",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products", "{{productId}}"]
+            },
+            "description": "Delete product by ID - returns 204 with no content"
+          }
+        },
+        {
+          "name": "Delete Product - Not Found",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3001/api/products/507f1f77bcf86cd799439011",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products", "507f1f77bcf86cd799439011"]
+            },
+            "description": "Attempt to delete non-existent product - should return 404"
+          }
+        },
+        {
+          "name": "Delete Product - Invalid ID",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3001/api/products/invalid-id",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products", "invalid-id"]
+            },
+            "description": "Attempt to delete with invalid ID format - should return 400"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rate Limiting Tests",
+      "item": [
+        {
+          "name": "Check Rate Limit Headers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Rate limit headers are present', function () {",
+                  "    pm.response.to.have.header('X-RateLimit-Limit');",
+                  "    pm.response.to.have.header('X-RateLimit-Remaining');",
+                  "    pm.response.to.have.header('X-RateLimit-Reset');",
+                  "});",
+                  "",
+                  "pm.test('Rate limit is 100 requests per minute', function () {",
+                  "    const limit = pm.response.headers.get('X-RateLimit-Limit');",
+                  "    pm.expect(parseInt(limit)).to.equal(100);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3001/api/products",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products"]
+            },
+            "description": "Check that rate limit headers are present in response"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Caching Tests",
+      "item": [
+        {
+          "name": "Cache Test - First Request (Cache Miss)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "// Store response time",
+                  "pm.collectionVariables.set('firstRequestTime', pm.response.responseTime);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3001/api/products?page=1&limit=10",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "First request - will be cached for 60 seconds"
+          }
+        },
+        {
+          "name": "Cache Test - Second Request (Cache Hit)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const firstTime = pm.collectionVariables.get('firstRequestTime');",
+                  "const secondTime = pm.response.responseTime;",
+                  "",
+                  "console.log('First request time:', firstTime, 'ms');",
+                  "console.log('Second request time (cached):', secondTime, 'ms');",
+                  "",
+                  "pm.test('Cached request should be faster', function () {",
+                  "    pm.expect(secondTime).to.be.below(firstTime);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3001/api/products?page=1&limit=10",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3001",
+              "path": ["api", "products"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Second request - should be served from cache (faster response)"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "productId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "firstRequestTime",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

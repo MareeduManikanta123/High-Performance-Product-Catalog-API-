@@ -1,0 +1,50 @@
+# Docker ignore file
+
+# Prevents copying unnecessary files to Docker build context
+
+# Dependencies
+
+node_modules
+
+# Git
+
+.git
+.gitignore
+
+# Environment files
+
+.env
+.env.\*
+!.env.example
+
+# Documentation
+
+\*.md
+!README.md
+
+# Tests
+
+tests/
+coverage/
+jest.config.js
+
+# IDE
+
+.idea/
+.vscode/
+
+# Logs
+
+logs/
+\*.log
+
+# Docker files (not needed inside container)
+
+Dockerfile*
+docker-compose*
+.dockerignore
+
+# OS files
+
+.DS_Store
+Thumbs.db

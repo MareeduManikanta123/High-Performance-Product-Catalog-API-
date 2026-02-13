@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Catalog API</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-card h3 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .stat-card p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .products-section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+
+        .products-section h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 2em;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .product-card {
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 20px;
+            transition: all 0.3s ease;
+            background: #f9f9f9;
+        }
+
+        .product-card:hover {
+            border-color: #667eea;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+            transform: translateY(-3px);
+        }
+
+        .product-card h3 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.3em;
+        }
+
+        .product-card .price {
+            color: #667eea;
+            font-size: 1.5em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .product-card .category {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            margin: 10px 0;
+        }
+
+        .product-card .sku {
+            color: #999;
+            font-size: 0.9em;
+        }
+
+        .product-card .stock {
+            color: #4CAF50;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .product-card .description {
+            color: #666;
+            margin-top: 10px;
+            line-height: 1.5;
+            font-size: 0.95em;
+        }
+
+        .api-links {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .api-links h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 2em;
+        }
+
+        .api-link {
+            background: #f5f5f5;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .api-link a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .api-link a:hover {
+            text-decoration: underline;
+        }
+
+        .api-link p {
+            color: #666;
+            margin-top: 5px;
+            font-size: 0.9em;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+            font-size: 1.3em;
+        }
+
+        .error {
+            background: #ffebee;
+            color: #c62828;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 30px;
+        }
+
+        .pagination button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background 0.3s ease;
+        }
+
+        .pagination button:hover {
+            background: #764ba2;
+        }
+
+        .pagination button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .refresh-btn {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.1em;
+            margin: 20px 0;
+            transition: background 0.3s ease;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .refresh-btn:hover {
+            background: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🛍️ Product Catalog API</h1>
+            <p>High-Performance Backend with Redis Caching & Rate Limiting</p>
+        </div>
+
+        <div class="stats" id="stats">
+            <div class="stat-card">
+                <h3 id="totalProducts">-</h3>
+                <p>Total Products</p>
+            </div>
+            <div class="stat-card">
+                <h3 id="currentPage">-</h3>
+                <p>Current Page</p>
+            </div>
+            <div class="stat-card">
+                <h3 id="totalPages">-</h3>
+                <p>Total Pages</p>
+            </div>
+        </div>
+
+        <div class="products-section">
+            <h2>📦 Products Catalog</h2>
+            
+            <!-- Filter Controls -->
+            <div style="margin: 20px 0; padding: 20px; background: #f5f5f5; border-radius: 10px;">
+                <h3 style="margin-bottom: 15px; color: #667eea;">🔍 Filter Products</h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                    <div>
+                        <label style="display: block; margin-bottom: 5px; font-weight: bold; color: #333;">Category:</label>
+                        <select id="categoryFilter" style="width: 100%; padding: 10px; border-radius: 5px; border: 2px solid #ddd;">
+                            <option value="">All Categories</option>
+                            <option value="Electronics">Electronics</option>
+                            <option value="Furniture">Furniture</option>
+                            <option value="Kitchen">Kitchen</option>
+                            <option value="Sports & Fitness">Sports & Fitness</option>
+                            <option value="Home & Garden">Home & Garden</option>
+                            <option value="Health & Nutrition">Health & Nutrition</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 5px; font-weight: bold; color: #333;">Min Price:</label>
+                        <input type="number" id="minPriceFilter" placeholder="$0" min="0" style="width: 100%; padding: 10px; border-radius: 5px; border: 2px solid #ddd;">
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 5px; font-weight: bold; color: #333;">Max Price:</label>
+                        <input type="number" id="maxPriceFilter" placeholder="$1000" min="0" style="width: 100%; padding: 10px; border-radius: 5px; border: 2px solid #ddd;">
+                    </div>
+                    <div style="display: flex; align-items: flex-end; gap: 10px;">
+                        <button id="applyFiltersBtn" type="button" onclick="applyFilters()" style="flex: 1; background: #667eea; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold;">Apply Filters</button>
+                        <button id="clearFiltersBtn" type="button" onclick="clearFilters()" style="flex: 1; background: #ccc; color: #333; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold;">Clear</button>
+                    </div>
+                </div>
+            </div>
+
+            <button id="refreshBtn" class="refresh-btn" type="button" onclick="loadProducts()">🔄 Refresh Products</button>
+            <div id="productsContainer" class="loading">Loading products...</div>
+            <div class="pagination" id="pagination"></div>
+        </div>
+
+        <div class="api-links">
+            <h2>🔗 API Endpoints</h2>
+            <div class="api-link">
+                <a href="/api/products" target="_blank">GET /api/products</a>
+                <p>Get all products with pagination</p>
+            </div>
+            <div class="api-link">
+                <a href="/health" target="_blank">GET /health</a>
+                <p>Check API health status (MongoDB & Redis)</p>
+            </div>
+            <div class="api-link">
+                <a href="/health/ready" target="_blank">GET /health/ready</a>
+                <p>Readiness probe for deployment</p>
+            </div>
+            <div class="api-link">
+                <a href="/health/live" target="_blank">GET /health/live</a>
+                <p>Liveness probe for monitoring</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 1;
+        let currentTotalPages = 1;
+        const limit = 10;
+        let currentFilters = { category: null, minPrice: null, maxPrice: null };
+
+        async function loadProducts(page = 1, category = null, minPrice = null, maxPrice = null) {
+            // Update current filters - store whatever is passed in
+            currentFilters.category = category;
+            currentFilters.minPrice = minPrice;
+            currentFilters.maxPrice = maxPrice;
+
+            console.log('🔧 loadProducts - page:', page, 'category:', category, 'minPrice:', minPrice, 'maxPrice:', maxPrice);
+            const container = document.getElementById('productsContainer');
+            container.innerHTML = '<div class="loading">Loading products...</div>';
+
+            try {
+                // Build query string
+                let queryParams = `page=${page}&limit=${limit}`;
+                
+                // Add category filter if selected
+                if (category && category !== '') {
+                    queryParams += `&category=${encodeURIComponent(category)}`;
+                    console.log('🔧 Adding category filter:', category);
+                }
+                // Add price filters if set
+                if (minPrice && minPrice !== '') {
+                    queryParams += `&minPrice=${minPrice}`;
+                    console.log('🔧 Adding minPrice filter:', minPrice);
+                }
+                if (maxPrice && maxPrice !== '') {
+                    queryParams += `&maxPrice=${maxPrice}`;
+                    console.log('🔧 Adding maxPrice filter:', maxPrice);
+                }
+                
+                const apiUrl = `/api/products?${queryParams}`;
+                console.log('🔧 Final API URL:', apiUrl);
+                
+                const response = await fetch(apiUrl);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+
+                console.log('API Response data:', data);
+
+                if (data.success && data.data) {
+                    // API returns: { success, data: { products, total, page, limit, totalPages } }
+                    const products = data.data.products || [];
+                    const total = data.data.total || 0;
+                    const returnedPage = data.data.page || page;
+                    const totalPages = data.data.totalPages || 1;
+
+                    // Update current state
+                    currentPage = returnedPage;
+                    currentTotalPages = totalPages;
+
+                    // Update stats
+                    document.getElementById('totalProducts').textContent = total;
+                    document.getElementById('currentPage').textContent = returnedPage;
+                    document.getElementById('totalPages').textContent = totalPages;
+
+                    // Display products
+                    if (!products || products.length === 0) {
+                        container.innerHTML = '<p style="text-align: center; padding: 40px; color: #666;">No products found.</p>';
+                    } else {
+                        container.innerHTML = '<div class="products-grid">' + 
+                            products.map(product => `
+                                <div class="product-card">
+                                    <h3>${product.name || 'Unnamed Product'}</h3>
+                                    <div class="price">$${(product.price || 0).toFixed(2)}</div>
+                                    <span class="category">${product.category || 'Uncategorized'}</span>
+                                    <p class="sku">SKU: ${product.sku || 'N/A'}</p>
+                                    <p class="stock">In Stock: ${product.stock || 0} units</p>
+                                    <p class="description">${product.description || 'No description available'}</p>
+                                </div>
+                            `).join('') +
+                        '</div>';
+                    }
+
+                    // Update pagination
+                    updatePagination(returnedPage, totalPages);
+                } else {
+                    container.innerHTML = `<div class="error">Failed to load products: ${data.message || 'Unknown error'}</div>`;
+                    // Reset stats on error
+                    document.getElementById('totalProducts').textContent = '0';
+                    document.getElementById('currentPage').textContent = '1';
+                    document.getElementById('totalPages').textContent = '1';
+                }
+            } catch (error) {
+                console.error('Error loading products:', error);
+                container.innerHTML = `<div class="error">Error connecting to API: ${error.message}<br><small>Make sure the server is running on http://localhost:3001</small></div>`;
+                // Reset stats on error
+                document.getElementById('totalProducts').textContent = '0';
+                document.getElementById('currentPage').textContent = '1';
+                document.getElementById('totalPages').textContent = '1';
+            }
+        }
+
+        function updatePagination(current, total) {
+            console.log('🔧 updatePagination:', {current, total, currentFilters});
+            const pagination = document.getElementById('pagination');
+            let html = '';
+
+            if (current > 1) {
+                html += `<button class="pagination-btn prev-btn" data-page="${current - 1}">← Previous</button>`;
+            }
+
+            html += `<button disabled style="cursor: default; background: #667eea; opacity: 0.7;">Page ${current} of ${total}</button>`;
+
+            if (current < total) {
+                html += `<button class="pagination-btn next-btn" data-page="${current + 1}">Next →</button>`;
+            }
+
+            pagination.innerHTML = html;
+            
+            // Attach event listeners to pagination buttons
+            document.querySelectorAll('.pagination-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const pageNum = parseInt(e.target.getAttribute('data-page'), 10);
+                    console.log('🔧 Pagination clicked for page:', pageNum, 'with filters:', currentFilters);
+                    loadProducts(pageNum, currentFilters.category, currentFilters.minPrice, currentFilters.maxPrice);
+                });
+            });
+        }
+
+        function applyFilters() {
+            console.log('🔧 Apply Filters button clicked');
+            let category = document.getElementById('categoryFilter').value;
+            let minPrice = document.getElementById('minPriceFilter').value;
+            let maxPrice = document.getElementById('maxPriceFilter').value;
+            
+            console.log('🔧 Raw filter values:', {category, minPrice, maxPrice});
+            
+            // Clear empty values
+            category = category && category.trim() ? category : null;
+            minPrice = minPrice && minPrice.trim() ? minPrice : null;
+            maxPrice = maxPrice && maxPrice.trim() ? maxPrice : null;
+            
+            console.log('🔧 Cleaned filter values:', {category, minPrice, maxPrice});
+            
+            // Call load products with filters
+            console.log('🔧 Calling loadProducts(1, ' + category + ', ' + minPrice + ', ' + maxPrice + ')');
+            loadProducts(1, category, minPrice, maxPrice);
+        }
+
+        function clearFilters() {
+            console.log('🔧 Clear button clicked');
+            document.getElementById('categoryFilter').value = '';
+            document.getElementById('minPriceFilter').value = '';
+            document.getElementById('maxPriceFilter').value = '';
+            console.log('🔧 Calling loadProducts(1, null, null, null)');
+            loadProducts(1, null, null, null);
+        }
+
+        // Check API health on load
+        async function checkHealth() {
+            try {
+                const response = await fetch('/health');
+                const health = await response.json();
+                console.log('API Health:', health);
+                if (health.status !== 'healthy') {
+                    console.warn('API health check warning:', health);
+                }
+            } catch (error) {
+                console.error('Health check failed:', error);
+            }
+        }
+
+        // Load products and check health on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            console.log('🔧 DOMContentLoaded event fired');
+            
+            // Bind event listeners for buttons
+            const applyBtn = document.getElementById('applyFiltersBtn');
+            const clearBtn = document.getElementById('clearFiltersBtn');
+            const refreshBtn = document.getElementById('refreshBtn');
+            
+            if (applyBtn) {
+                applyBtn.addEventListener('click', (e) => {
+                    console.log('🔧 Apply Filters button event listener triggered');
+                    e.preventDefault();
+                    applyFilters();
+                });
+            }
+            
+            if (clearBtn) {
+                clearBtn.addEventListener('click', (e) => {
+                    console.log('🔧 Clear Filters button event listener triggered');
+                    e.preventDefault();
+                    clearFilters();
+                });
+            }
+            
+            if (refreshBtn) {
+                refreshBtn.addEventListener('click', (e) => {
+                    console.log('🔧 Refresh button event listener triggered');
+                    e.preventDefault();
+                    loadProducts();
+                });
+            }
+            
+            checkHealth();
+            loadProducts(1);
+        });
+    </script>
+</body>
+</html>
